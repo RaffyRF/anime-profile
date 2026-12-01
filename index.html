@@ -96,43 +96,36 @@
 <!-- Gallery -->
 <!-- Edit the media sources here:
      - YouTube : replace YOUR_VIDEO_ID in the iframe src (the part after "v=" in your video link)
-     - WebM    : files live in the repo folder /video (gallery-1.webm, gallery-2.webm) -->
+     - WebM    : assets/webm1.webm and assets/webm2.webm (file names are case-sensitive on GitHub Pages!) -->
 <section class="sec" id="gallery">
     <div class="wrap">
         <div class="block">
             <h2 class="heading">My Gallery</h2>
             <div class="bar"></div>
             <p class="lead">A little collection of my favorite moments (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧</p>
-            <div class="gallery-grid full">
-                <ul class="playlist gallery-tabs" id="gallery-tabs">
-                    <li><button type="button" class="track-btn" data-target="gallery-item-1" aria-pressed="true">Featured Video</button></li>
-                    <li><button type="button" class="track-btn" data-target="gallery-item-2" aria-pressed="false">Clip 01</button></li>
-                    <li><button type="button" class="track-btn" data-target="gallery-item-3" aria-pressed="false">Clip 02</button></li>
-                </ul>
-                <div class="gallery-stage" id="gallery-stage">
-                    <article class="glass gallery-card is-main" id="gallery-item-1" data-type="youtube">
-                        <div class="gallery-media">
-                            <iframe src="https://www.youtube.com/embed/2Xbtz-U11ug?enablejsapi=1&rel=0" title="Featured video" loading="lazy"
-                                    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
-                        </div>
-                        <p class="gallery-caption"><span class="tag">YouTube</span> REQUIEM ー Kanaria ft. Hoshimachi Suisei「Guitar Cover」</p>
-                        <button type="button" class="gallery-hit" data-target="gallery-item-1" aria-label="Show Featured Video"></button>
-                    </article>
-                    <article class="glass gallery-card" id="gallery-item-2" data-type="webm">
-                        <div class="gallery-media">
-                            <video src="assets/webm1.webm" autoplay muted loop playsinline preload="metadata" aria-label="Clip 01"></video>
-                        </div>
-                        <p class="gallery-caption"><span class="tag">WebM</span> Clip 01</p>
-                        <button type="button" class="gallery-hit" data-target="gallery-item-2" aria-label="Show Clip 01"></button>
-                    </article>
-                    <article class="glass gallery-card" id="gallery-item-3" data-type="webm">
-                        <div class="gallery-media">
-                            <video src="assets/webm2.webm" autoplay muted loop playsinline preload="metadata" aria-label="Clip 02"></video>
-                        </div>
-                        <p class="gallery-caption"><span class="tag">WebM</span> Clip 02</p>
-                        <button type="button" class="gallery-hit" data-target="gallery-item-3" aria-label="Show Clip 02"></button>
-                    </article>
-                </div>
+            <div class="gallery-stage full" id="gallery-stage">
+                <article class="glass gallery-card is-main" id="gallery-item-1" data-type="youtube">
+                    <div class="gallery-media">
+                        <iframe src="https://www.youtube.com/embed/2Xbtz-U11ug?enablejsapi=1&rel=0" title="Featured video" loading="lazy"
+                                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+                    </div>
+                    <p class="gallery-caption"><span class="tag">YouTube</span> REQUIEM ー Kanaria ft. Hoshimachi Suisei「Guitar Cover」</p>
+                    <button type="button" class="gallery-hit" data-target="gallery-item-1" aria-label="Show Featured Video"></button>
+                </article>
+                <article class="glass gallery-card" id="gallery-item-2" data-type="webm">
+                    <div class="gallery-media">
+                        <video src="assets/webm1.webm" autoplay muted loop playsinline preload="auto" aria-label="Clip 01"></video>
+                    </div>
+                    <p class="gallery-caption"><span class="tag">WebM</span> Clip 01</p>
+                    <button type="button" class="gallery-hit" data-target="gallery-item-2" aria-label="Show Clip 01"></button>
+                </article>
+                <article class="glass gallery-card" id="gallery-item-3" data-type="webm">
+                    <div class="gallery-media">
+                        <video src="assets/webm2.webm" autoplay muted loop playsinline preload="auto" aria-label="Clip 02"></video>
+                    </div>
+                    <p class="gallery-caption"><span class="tag">WebM</span> Clip 02</p>
+                    <button type="button" class="gallery-hit" data-target="gallery-item-3" aria-label="Show Clip 02"></button>
+                </article>
             </div>
         </div>
         <p class="image-credit"></p>
@@ -268,16 +261,47 @@
     });
 })();
 
-// Gallery (swap the featured card with a smooth FLIP animation)
+// Gallery (click a small card to swap it with the featured card, smooth FLIP animation)
 (function () {
     var stage = document.getElementById('gallery-stage');
     if (!stage) return;
     var cards = Array.prototype.slice.call(stage.querySelectorAll('.gallery-card'));
-    var tabs = Array.prototype.slice.call(document.querySelectorAll('#gallery-tabs .track-btn'));
     var hits = Array.prototype.slice.call(stage.querySelectorAll('.gallery-hit'));
     var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     var current = 0;
 
+    // --- WebM: force muted autoplay and explain why a file fails to load ---
+    function showVideoError(video, text) {
+        var box = video.parentNode;
+        if (box.querySelector('.gallery-error')) return;
+        var p = document.createElement('p');
+        p.className = 'gallery-error';
+        p.textContent = text;
+        box.appendChild(p);
+        console.warn('[Gallery] ' + video.getAttribute('src') + ' -> ' + text);
+    }
+    function diagnose(video) {
+        var src = video.getAttribute('src');
+        fetch(src, { method: 'HEAD' }).then(function (r) {
+            if (!r.ok) {
+                showVideoError(video, 'HTTP ' + r.status + ': "' + src + '" not found. Check the folder/file name and its upper/lower case.');
+            } else {
+                var size = parseInt(r.headers.get('content-length') || '0', 10);
+                showVideoError(video, size && size < 2000
+                    ? 'The file is only ' + size + ' bytes (probably a Git LFS pointer, not the real video).'
+                    : 'The file exists but cannot be decoded by this browser (check the codec: VP8/VP9/AV1).');
+            }
+        }).catch(function () { showVideoError(video, 'Could not load "' + src + '".'); });
+    }
+    Array.prototype.forEach.call(stage.querySelectorAll('video'), function (v) {
+        v.muted = true; v.loop = true; v.playsInline = true;
+        v.addEventListener('error', function () { diagnose(v); });
+        var play = function () { var p = v.play(); if (p && p.catch) p.catch(function () {}); };
+        v.addEventListener('loadeddata', play);
+        play();
+    });
+
+    // --- Swap ---
     function indexOfTarget(id) {
         for (var i = 0; i < cards.length; i++) if (cards[i].id === id) return i;
         return -1;
@@ -297,7 +321,6 @@
         pauseYouTube(cards[current]);
         current = i;
         cards.forEach(function (c, k) { c.classList.toggle('is-main', k === i); });
-        tabs.forEach(function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
         if (reduceMotion.matches) return;
 
         // "Last" positions, then play from First to Last
@@ -312,9 +335,6 @@
             ], { duration: 550, easing: 'cubic-bezier(.2, .7, .2, 1)' });
         });
     }
-    tabs.forEach(function (b) {
-        b.addEventListener('click', function () { select(indexOfTarget(b.getAttribute('data-target'))); });
-    });
     hits.forEach(function (b) {
         b.addEventListener('click', function () { select(indexOfTarget(b.getAttribute('data-target'))); });
     });
@@ -327,16 +347,14 @@ var SHUFFLE_DEFAULT = false;
 /* SPOTIFY_LIST
    title  : name shown on the button
    url    : playlist / album / track link from Spotify (Share > Copy link)
-   tracks : (optional, for playlist or album) paste the track links here to enable real shuffle.
+   file   : (optional, for playlist or album) a .txt file with the track links, loaded with fetch() to enable real shuffle.
+            Use lowercase ASCII file names: GitHub Pages is case-sensitive and may break on special characters.
             In the Spotify desktop app: open the playlist, click a song, press Ctrl+A then Ctrl+C,
-            and paste between the backticks. Links can be separated by new lines or spaces. */
+            and paste into the .txt file. Links can be separated by new lines or spaces.
+   tracks : (optional) the same links pasted directly here instead of a file. */
 var SPOTIFY_LIST = [
-    { title: "Recent Favorites", url: "https://open.spotify.com/playlist/4Z0bD1i9mAW77HEOnuIylm", tracks: `
-
-    ` },
-    { title: "アニメ/Jpop", url: "https://open.spotify.com/playlist/4D95OzGQBmBkeslMoxp7e4", tracks: `
-
-    ` },
+    { title: "Recent Favorites", url: "https://open.spotify.com/playlist/4Z0bD1i9mAW77HEOnuIylm", file: "playlists/recent-favorites.txt", tracks: "" },
+    { title: "アニメ/Jpop",       url: "https://open.spotify.com/playlist/4D95OzGQBmBkeslMoxp7e4", file: "playlists/anime-jpop.txt",       tracks: "" },
     { title: "KATSEYE - Gabriela",     url: "https://open.spotify.com/track/1xOqGUkyxGQRdCvGpvWKmL" }
 ];
 
@@ -418,13 +436,14 @@ function initSpotifyPlayer() {
     function resetMeta(item, p, hint) {
         el.status.textContent = 'Ready to play';
         el.title.textContent = item.title;
-        el.sub.textContent = hint ? 'Shuffle butuh daftar tracks untuk playlist ini (lihat SPOTIFY_LIST).'
-                                  : 'Press play to display the song currently playing.';
+        el.sub.textContent = hint ? (item.loadError ? 'Track list failed to load (' + item.loadError + '). Check the file name and its upper/lower case.'
+            : 'Shuffle need tracks for this playlist (see SPOTIFY_LIST).')
+            : 'Press play to display the song currently playing.';
         el.link.href = p.url; el.link.hidden = false;
         el.cover.hidden = true;
         oembed(p.url).then(function (j) {
             if (currentItem !== item || lastUri || !j) return;
-            if (j.thumbnail_url) { el.cover.src = j.thumbnail_url; el.cover.hidden = false; }
+            if (j.thumbnail_url) {el.cover.src = j.thumbnail_url; el.cover.hidden = false;}
         });
     }
     function showTrack(uri) {
@@ -541,7 +560,7 @@ function initSpotifyPlayer() {
         shuffleBtn.setAttribute('aria-pressed', shuffleOn ? 'true' : 'false');
         shuffleBtn.textContent = 'Shuffle: ' + (shuffleOn ? 'ON' : 'OFF');
     }
-    if (!SPOTIFY_LIST.length) { showMessage('Daftar Spotify masih kosong.'); shuffleBtn.hidden = true; return; }
+    if (!SPOTIFY_LIST.length) { showMessage('Spotify list are empty.'); shuffleBtn.hidden = true; return; }
     SPOTIFY_LIST.forEach(function (item, i) {
         var li = document.createElement('li');
         var btn = document.createElement('button');
@@ -575,24 +594,18 @@ function initSpotifyPlayer() {
 }
 
 // Wait until the external track files have finished loading.
-Promise.all([
-    fetch('playlists/Recent-Favorites.txt').then(function (response) {
-        if (!response.ok) throw new Error('Failed to load Recent-Favorites.txt');
+// Every file is handled on its own: one missing file no longer breaks the others.
+Promise.all(SPOTIFY_LIST.filter(function (item) { return item.file; }).map(function (item) {
+    return fetch(item.file).then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status + ' for "' + item.file + '"');
         return response.text();
-    }),
-    fetch('playlists/アニメJpop.txt').then(function (response) {
-        if (!response.ok) throw new Error('Failed to load アニメJpop.txt');
-        return response.text();
-    })
-]).then(function (data) {
-    SPOTIFY_LIST[0].tracks = data[0];
-    SPOTIFY_LIST[1].tracks = data[1];
-
-    initSpotifyPlayer();
-}).catch(function (error) {
-    console.error("Failed to get tracks:", error);
-    initSpotifyPlayer();
-});
+    }).then(function (text) {
+        item.tracks = text;
+    }).catch(function (error) {
+        item.loadError = error.message;
+        console.error('Failed to get tracks:', error);
+    });
+})).then(initSpotifyPlayer);
 </script>
 </body>
 </html>
