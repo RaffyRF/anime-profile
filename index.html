@@ -69,7 +69,7 @@
                 <ul class="chips">
                     <li><b>Nickname</b>Raffy</li>
                     <li><b>MBTI</b>INFP-A</li>
-                    <li><b>Fav anime</b>Anything with good music <s>but yuri is always welcome xD</s></li>
+                    <li><b>Fav anime</b>Anything with good music<br><s>but yuri is always welcome xD</s></li>
                     <li><b>Hobbies</b>Gaming, developing AI projects, and creating applications</li>
                     <li><b>Current interests</b>AI Companion and application development</li>
                 </ul>
@@ -89,7 +89,7 @@
                 </div>
             </div>
         </div>
-        <p class="image-credit"></p>
+        <p class="image-credit">Kisara Tendou ー Black Bullet</p>
     </div>
 </section>
 
@@ -102,7 +102,7 @@
         <div class="block">
             <h2 class="heading">My Gallery</h2>
             <div class="bar"></div>
-            <p class="lead">A little collection of my favorite moments (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧</p>
+            <p class="lead">A little collection of my favorite videos</p>
             <div class="gallery-stage full" id="gallery-stage">
                 <article class="glass gallery-card is-main" id="gallery-item-1" data-type="youtube">
                     <div class="gallery-media">
@@ -116,19 +116,19 @@
                     <div class="gallery-media">
                         <video src="assets/webm1.webm" autoplay muted loop playsinline preload="auto" aria-label="Clip 01"></video>
                     </div>
-                    <p class="gallery-caption"><span class="tag">WebM</span> I'll believe - ALTIMA</p>
+                    <p class="gallery-caption"><span class="tag">WebM</span> I'll believe - ALTIMA <button type="button" class="gallery-sound" aria-pressed="false" aria-label="Unmute Clip 01">🔇 Off</button></p>
                     <button type="button" class="gallery-hit" data-target="gallery-item-2" aria-label="Show Clip 01"></button>
                 </article>
                 <article class="glass gallery-card" id="gallery-item-3" data-type="webm">
                     <div class="gallery-media">
                         <video src="assets/webm2.webm" autoplay muted loop playsinline preload="auto" aria-label="Clip 02"></video>
                     </div>
-                    <p class="gallery-caption"><span class="tag">WebM</span> Hollow Veil - nonoc</p>
+                    <p class="gallery-caption"><span class="tag">WebM</span> Hollow Veil - nonoc <button type="button" class="gallery-sound" aria-pressed="false" aria-label="Unmute Clip 02">🔇 Off</button></p>
                     <button type="button" class="gallery-hit" data-target="gallery-item-3" aria-label="Show Clip 02"></button>
                 </article>
             </div>
         </div>
-        <p class="image-credit"></p>
+        <p class="image-credit">Kanaria ー (feat. Hoshimachi Suisei)</p>
     </div>
 </section>
 
@@ -138,7 +138,7 @@
         <div class="block">
             <h2 class="heading">My Music Vibes</h2>
             <div class="bar"></div>
-            <p class="lead">Sing along with me  ♪ヽ(^^ヽ)♪</p>
+            <p class="lead">Sing along with me . . .  ♪ヽ(^^ヽ)♪</p>
             <div class="player-grid full">
                 <div class="playlist-col">
                     <ul class="playlist" id="playlist"></ul>
@@ -161,7 +161,7 @@
                 </div>
             </div>
         </div>
-        <p class="image-credit"></p>
+        <p class="image-credit">Hatsune Miku ー Vocaloid</p>
     </div>
 </section>
 
@@ -301,6 +301,24 @@
         play();
     });
 
+        // --- Sound toggle (muted by default; only one clip can play sound at a time) ---
+    var soundBtns = Array.prototype.slice.call(stage.querySelectorAll('.gallery-sound'));
+    function setSound(btn, on) {
+        var v = btn.closest('.gallery-card').querySelector('video');
+        v.muted = !on;
+        if (on) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.textContent = on ? '🔊 On' : '🔇 Off';
+        btn.setAttribute('aria-label', (on ? 'Mute ' : 'Unmute ') + v.getAttribute('aria-label'));
+    }
+    soundBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var turnOn = btn.getAttribute('aria-pressed') !== 'true';
+            if (turnOn) soundBtns.forEach(function (other) { if (other !== btn) setSound(other, false); });
+            setSound(btn, turnOn);
+        });
+    });
+
     // --- Swap ---
     function indexOfTarget(id) {
         for (var i = 0; i < cards.length; i++) if (cards[i].id === id) return i;
@@ -353,9 +371,9 @@ var SHUFFLE_DEFAULT = false;
             and paste into the .txt file. Links can be separated by new lines or spaces.
    tracks : (optional) the same links pasted directly here instead of a file. */
 var SPOTIFY_LIST = [
-    { title: "Recent Favorites", url: "https://open.spotify.com/playlist/4Z0bD1i9mAW77HEOnuIylm", file: "playlists/recent-favorites.txt", tracks: "" },
-    { title: "アニメ/Jpop",       url: "https://open.spotify.com/playlist/4D95OzGQBmBkeslMoxp7e4", file: "playlists/anime-jpop.txt",       tracks: "" },
-    { title: "KATSEYE - Gabriela",     url: "https://open.spotify.com/track/1xOqGUkyxGQRdCvGpvWKmL" }
+    { title: "アニメ/Jpop", url: "https://open.spotify.com/playlist/4D95OzGQBmBkeslMoxp7e4", file: "playlists/アニメJpop.txt", tracks: "" },
+    { title: "Recent Favorites", url: "https://open.spotify.com/playlist/4Z0bD1i9mAW77HEOnuIylm", file: "playlists/Recent-Favorites.txt", tracks: "" },
+    { title: "KATSEYE - Gabriela", url: "https://open.spotify.com/track/1xOqGUkyxGQRdCvGpvWKmL" }
 ];
 
 // Tracks for Shuffle Function
