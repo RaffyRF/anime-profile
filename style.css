@@ -24,7 +24,7 @@ a { color: inherit; }
    ===================================================================== */
 #home     { --layout: left;   --offset-x: 7%; --valign: start; --offset-y: 115px; --w: 44rem; }
 #about    { --layout: right;  --offset-x: 7%; --valign: center; --offset-y: 4rem; --w: 62rem; }
-#gallery  { --layout: right;  --offset-x: 7%; --valign: center; --offset-y: 4rem; --w: 64rem; }
+#gallery  { --layout: right;  --offset-x: 3%; --valign: center; --offset-y: 4rem; --w: 88rem; }
 #music    { --layout: left;   --offset-x: 7%; --valign: start; --offset-y: 20px; --w: 64rem; }
 #epilogue { --layout: center; --offset-x: 7%; --valign: center; --offset-y: 4rem; --w: 40rem; }
 
@@ -169,13 +169,14 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
 .about-text .heading { text-align: var(--layout, left); }
 .about-text .glass { justify-self: stretch; }
 
-/* Gallery */
-.gallery-grid { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; margin-top: 2rem; text-align: left; }
-.gallery-stage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+/* Gallery: featured card on the left, the other two stacked on the right */
+.gallery-stage { display: grid; grid-template-columns: minmax(0, 1fr) clamp(11rem, 25%, 22rem); gap: 1.5rem; align-items: center; margin-top: 2rem; text-align: left; }
 .gallery-card { position: relative; padding: .75rem; display: grid; gap: .6rem; align-content: start; will-change: transform; }
-.gallery-card.is-main { grid-column: 1 / -1; order: -1; }
-.gallery-media { aspect-ratio: 16 / 9; border-radius: .8rem; overflow: hidden; background: #000; }
+.gallery-card.is-main { grid-column: 1; grid-row: 1 / span 2; }
+.gallery-card:not(.is-main) { grid-column: 2; }
+.gallery-media { position: relative; aspect-ratio: 16 / 9; border-radius: .8rem; overflow: hidden; background: #000; }
 .gallery-media iframe, .gallery-media video { display: block; width: 100%; height: 100%; border: 0; object-fit: cover; }
+.gallery-error { position: absolute; inset: 0; display: grid; place-items: center; padding: .75rem; text-align: center; font-size: .8rem; background: rgba(0,0,0,.75); }
 .gallery-caption { display: flex; align-items: center; gap: .6rem; font-size: .95rem; padding: 0 .25rem .1rem; }
 .gallery-card:not(.is-main) .gallery-caption { font-size: .8rem; }
 .tag { font-size: .8rem; padding: .15rem .7rem; border-radius: 999px; background: var(--accent); color: #0b1020; font-weight: 600; }
@@ -237,7 +238,10 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
     .block { justify-self: stretch; justify-items: start; text-align: left; }
     #epilogue .block { justify-items: center; text-align: center; }
     #epilogue .epilogue-links { justify-content: center; }
-    .about-grid, .player-grid, .gallery-grid { grid-template-columns: 1fr; gap: 2rem; }
+    .about-grid, .player-grid { grid-template-columns: 1fr; gap: 2rem; }
+    .gallery-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+    .gallery-card.is-main { grid-column: 1 / -1; grid-row: auto; order: -1; }
+    .gallery-card:not(.is-main) { grid-column: auto; }
     .chips { transform: none; }
     .about-text { margin-top: 0; justify-items: start; }
     .about-text .heading { text-align: left; }
