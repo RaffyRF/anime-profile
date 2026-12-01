@@ -22,10 +22,10 @@ a { color: inherit; }
                 (the top edge is the line right below the header)
    --w        : width of the content block
    ===================================================================== */
-#home     { --layout: left;   --offset-x: 7%; --valign: start; --offset-y: 115px; --w: 44rem; }
-#about    { --layout: right;  --offset-x: 7%; --valign: center; --offset-y: 4rem; --w: 62rem; }
-#gallery  { --layout: right;  --offset-x: 3%; --valign: center; --offset-y: 4rem; --w: 88rem; }
-#music    { --layout: left;   --offset-x: 7%; --valign: start; --offset-y: 20px; --w: 64rem; }
+#home     { --layout: left; --offset-x: 7%; --valign: start; --offset-y: 115px; --w: 44rem; }
+#about    { --layout: left; --offset-x: 7%; --valign: center; --offset-y: 4rem; --w: 62rem; }
+#gallery  { --layout: right; --offset-x: 3%; --valign: start; --offset-y: 15px; --w: 88rem; }
+#music    { --layout: right; --offset-x: 7%; --valign: start; --offset-y: 20px; --w: 64rem; }
 #epilogue { --layout: center; --offset-x: 7%; --valign: center; --offset-y: 4rem; --w: 40rem; }
 
 /* Header */
@@ -47,7 +47,7 @@ a { color: inherit; }
     transition: background-color .5s ease, border-color .5s ease;
 }
 /* Header Color */
-.site-header[data-theme="home"]     { --accent: #c084fc; background-color: rgba(44, 24, 84, .9); }
+.site-header[data-theme="home"]     { --accent: #7fa3d8; background-color: rgba(25, 48, 82, .9); }
 .site-header[data-theme="about"]    { --accent: #f472b6; background-color: rgba(84, 18, 54, .9); }
 .site-header[data-theme="gallery"]  { --accent: #22d3ee; background-color: rgba(8, 62, 80, .9); }
 .site-header[data-theme="music"]    { --accent: #34d399; background-color: rgba(8, 72, 54, .9); }
@@ -74,8 +74,8 @@ a { color: inherit; }
     background-repeat: no-repeat;
 }
 #home {
-    --accent: #c084fc; --accent2: #a855f7;
-    background-image: linear-gradient(rgba(10,10,30,.45), rgba(10,10,30,.55)),
+    --accent: #7fa3d8; --accent2: #567cba;
+    background-image: linear-gradient(rgba(10, 20, 40, .45), rgba(10, 20, 40, .55)),
         url("assets/bg1.jpg");
 }
 #about {
@@ -180,6 +180,9 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
 .gallery-caption { display: flex; align-items: center; gap: .6rem; font-size: .95rem; padding: 0 .25rem .1rem; }
 .gallery-card:not(.is-main) .gallery-caption { font-size: .8rem; }
 .tag { font-size: .8rem; padding: .15rem .7rem; border-radius: 999px; background: var(--accent); color: #0b1020; font-weight: 600; }
+.gallery-sound { margin-left: auto; position: relative; z-index: 2; font: inherit; font-size: .8rem; color: #fff; cursor: pointer; background: transparent; border: 2px solid var(--accent); border-radius: 999px; padding: .1rem .7rem; transition: background .25s; }
+.gallery-sound:hover, .gallery-sound[aria-pressed="true"] { background: var(--accent2); border-color: var(--accent2); }
+
 /* Transparent click layer: only the small cards can be clicked to become the featured one */
 .gallery-hit { display: none; position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .gallery-card:not(.is-main) .gallery-hit { display: block; }
@@ -222,7 +225,7 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
 /* Image Credit */
 .image-credit {
     position: absolute;
-    right: 0;
+    right: 10px;
     bottom: 0;
     margin: 0;
     text-align: right;
