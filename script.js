@@ -184,22 +184,20 @@ function initSpotifyPlayer() {
     const listEl = document.getElementById('playlist');
     const playerEl = document.getElementById('player');
     const shuffleBtn = document.getElementById('shuffle');
-    const el = {
-        cover: document.getElementById('meta-cover'),
-        status: document.getElementById('meta-status'),
-        title: document.getElementById('meta-title'),
-        sub: document.getElementById('meta-sub'),
-        fill: document.getElementById('meta-fill'),
-        pos: document.getElementById('meta-pos'),
-        dur: document.getElementById('meta-dur'),
-        link: document.getElementById('meta-link')
-    };
+    const trackListEl = document.getElementById('tracklist');
+    const trackHeadEl = document.getElementById('tracklist-head');
+    const noteEl = document.querySelector('#music .note');
+    if (!listEl || !playerEl || !shuffleBtn || !trackListEl || !trackHeadEl) return;
 
-    let api = null, controller = null, mode = 'wait';
-    let pendingUri = '', currentIndex = -1, currentItem = null, lastUri = '', wantPlay = false;
-    let shuffleOn = !!SHUFFLE_DEFAULT, queueMode = false, queue = [], qPos = -1, lastTrackId = '';
+    let api = null, controller = null, fallbackFrame = null, mode = 'wait';
+    let pendingUri = '', currentIndex = -1, currentItem = null, wantPlay = false;
+    let shuffleOn = !!SHUFFLE_DEFAULT, queueMode = false, queue = [], qPos = -1, lastTrackId = '', lastUri = '';
     let prev = { pos: 0, dur: 0, paused: true, t: 0 };
-    let advancing = false, endTimer = 0, retryTimer = 0, playConfirmed = false, loadedAt = 0;
+    let advancing = false, endTimer = 0, retryTimer = 0, playConfirmed = false, loadedAt = 0, listToken = 0;
+    let blockedUntil = 0, titleQueue = [], titleRunning = false, titleTimer = 0, titleObserver = null, saveTimer = 0;
+    const TITLE_KEY = 'spotifyTrackTitles';
+    let titleStore = {};                          // track id -> title, remembered between visits (fewer requests)
+    try { titleStore = JSON.parse(localStorage.getItem(TITLE_KEY) || '{}') || {}; } catch (e) { titleStore = {}; }
     const cache = {};
 
     function showMessage(html) { playerEl.innerHTML = '<p class="empty">' + html + '</p>'; }
@@ -209,17 +207,9 @@ function initSpotifyPlayer() {
         shuffleBtn.hidden = true;
         return;
     }
+    showMessage('Loading Spotify player...');
 
     // Helper
-    function parse(url) {
-        try {
-            const path = new URL(url).pathname.replace(/^\/intl-[a-z-]+/i, '');
-            const m = path.match(/^\/(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)$/);
-            if (!m) return null;
-            return { kind: m[1], uri: 'spotify:' + m[1] + ':' + m[2], url: 'https://open.spotify.com' + path };
-        } catch (e) { return null; }
-    }
-
     function embedUrl(uri) {
         const m = uri.match(/^spotify:([a-z]+):([A-Za-z0-9]+)$/);
         return m ? 'https://open.spotify.com/embed/' + m[1] + '/' + m[2] : '';
@@ -228,23 +218,22 @@ function initSpotifyPlayer() {
     function oembed(url) {
         if (cache[url]) return Promise.resolve(cache[url]);
         return fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent(url))
-            .then(r => r.ok ? r.json() : null)
+            .then(r => {
+                if (r.status === 429) { blockedUntil = Date.now() + 60000; return null; }   // Too Many Requests: stop asking for a minute
+                return r.ok ? r.json() : null;
+            })
             .then(j => { if (j) cache[url] = j; return j; })
             .catch(() => null);
     }
 
-    function fmt(ms) {
-        const s = Math.max(0, Math.floor((ms || 0) / 1000));
-        return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
-    }
-
-    // Shuffle Queue
+    // Track list (from the .txt file) and queue
     function tracksOf(item) {
         if (item._ids) return item._ids;
         const re = /(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/|spotify:track:)([A-Za-z0-9]{22})/g;
         const ids = new Set();
         let m;
-        while ((m = re.exec(item.tracks || ''))) ids.add(m[1]);
+        const source = (item.tracks || '') + '\n' + (item.url || '');   // a single track link in `url` = a one-song list
+        while ((m = re.exec(source))) ids.add(m[1]);
         item._ids = [...ids];
         return item._ids;
     }
@@ -258,10 +247,12 @@ function initSpotifyPlayer() {
         return a;
     }
 
+    // Shuffle OFF = file order, shuffle ON = random order. Called when the queue runs out.
     function nextTrackId() {
         if (qPos + 1 >= queue.length) {
-            queue = shuffled(tracksOf(currentItem));
-            if (queue.length > 1 && queue[0] === lastTrackId) {
+            const ids = tracksOf(currentItem);
+            queue = shuffleOn ? shuffled(ids) : ids.slice();
+            if (shuffleOn && queue.length > 1 && queue[0] === lastTrackId) {
                 [queue[0], queue[queue.length - 1]] = [queue[queue.length - 1], queue[0]];
             }
             qPos = -1;
@@ -271,47 +262,125 @@ function initSpotifyPlayer() {
         return lastTrackId;
     }
 
-    // ----- Panel info lagu -----
-    function resetProgress() {
-        el.fill.style.width = '0';
-        el.pos.textContent = '0:00';
-        el.dur.textContent = '0:00';
-        prev = { pos: 0, dur: 0, paused: true, t: Date.now() };
+    // Re-plan the upcoming songs around the song that is playing now (used by manual pick and the shuffle button)
+    function rebuildQueue() {
+        if (!currentItem || !lastTrackId) return;
+        const ids = tracksOf(currentItem);
+        if (shuffleOn) { queue = [lastTrackId].concat(shuffled(ids.filter(x => x !== lastTrackId))); qPos = 0; }
+        else { queue = ids.slice(); qPos = Math.max(0, ids.indexOf(lastTrackId)); }
     }
 
-    function resetMeta(item, p, needTracks) {
-        el.status.textContent = 'Ready to play';
-        el.title.textContent = item.title;
-        el.sub.textContent = needTracks
-            ? (item.loadError
+    function renderTracklist(item, ids) {
+        listToken++;
+        trackListEl.innerHTML = '';
+        trackListEl.scrollTop = 0;
+        trackHeadEl.textContent = ids.length ? item.title + ' \u2022 ' + ids.length + (ids.length === 1 ? ' track' : ' tracks') : item.title;
+        if (!ids.length) {
+            const li = document.createElement('li');
+            li.className = 'tracklist-empty';
+            li.textContent = item.loadError
                 ? 'Track list failed to load (' + item.loadError + '). Check the file name and its upper/lower case.'
-                : 'Shuffle need tracks for this playlist (see SPOTIFY_LIST in config.js).')
-            : 'Press play to display the song currently playing.';
-        el.link.href = p.url;
-        el.link.hidden = false;
-        el.cover.hidden = true;
-        oembed(p.url).then(j => {
-            if (currentItem !== item || lastUri || !j) return;
-            if (j.thumbnail_url) { el.cover.src = j.thumbnail_url; el.cover.hidden = false; }
+                : 'No Spotify track links found in this playlist file.';
+            trackListEl.appendChild(li);
+            return;
+        }
+        ids.forEach((id, n) => {
+            const li = document.createElement('li');
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'track-row';
+            b.dataset.id = id;
+            b.innerHTML = '<span class="track-num"></span><span class="track-name"></span>';
+            b.querySelector('.track-num').textContent = n + 1;
+            b.querySelector('.track-name').textContent = 'Track ' + (n + 1);
+            b.addEventListener('click', () => pickTrack(id));
+            li.appendChild(b);
+            trackListEl.appendChild(li);
+        });
+        fillTitles();
+    }
+
+    // Titles: remembered titles first (no network), then only the rows that are on screen,
+    // one request at a time with a short pause. After an HTTP 429 everything waits a minute.
+    function setTitle(row, title) { row.querySelector('.track-name').textContent = title; }
+
+    function saveTitlesLater() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+            try { localStorage.setItem(TITLE_KEY, JSON.stringify(titleStore)); } catch (e) {}
+        }, 1000);
+    }
+
+    function pumpTitles(token) {
+        if (titleRunning || token !== listToken) return;
+        titleRunning = true;
+        const next = () => {
+            if (token !== listToken) return;
+            if (!titleQueue.length) { titleRunning = false; return; }
+            const wait = blockedUntil - Date.now();
+            if (wait > 0) { titleTimer = setTimeout(next, wait + 200); return; }
+            const row = titleQueue.shift();
+            oembed('https://open.spotify.com/track/' + row.dataset.id).then(j => {
+                if (token !== listToken) return;
+                if (j && j.title) { setTitle(row, j.title); titleStore[row.dataset.id] = j.title; saveTitlesLater(); }
+                else if (blockedUntil > Date.now()) titleQueue.unshift(row);   // rate limited: retry after the pause
+                titleTimer = setTimeout(next, 250);
+            });
+        };
+        next();
+    }
+
+    function fillTitles() {
+        const token = listToken;
+        clearTimeout(titleTimer);
+        titleRunning = false;
+        titleQueue = [];
+        if (titleObserver) { titleObserver.disconnect(); titleObserver = null; }
+
+        const missing = [];
+        trackListEl.querySelectorAll('.track-row').forEach(row => {
+            const t = titleStore[row.dataset.id];
+            if (t) setTitle(row, t); else missing.push(row);
+        });
+        if (!missing.length) return;
+
+        if (!('IntersectionObserver' in window)) {
+            titleQueue = missing.slice(0, 15);
+            pumpTitles(token);
+            return;
+        }
+        titleObserver = new IntersectionObserver(entries => {
+            entries.forEach(e => {
+                if (!e.isIntersecting) return;
+                titleObserver.unobserve(e.target);
+                titleQueue.push(e.target);
+            });
+            pumpTitles(token);
+        }, { root: trackListEl, rootMargin: '80px 0px' });
+        missing.forEach(row => titleObserver.observe(row));
+    }
+
+    function markTrack(id) {
+        trackListEl.querySelectorAll('.track-row').forEach(b => {
+            const on = b.dataset.id === id;
+            b.classList.toggle('is-current', on);
+            if (!on) { b.removeAttribute('aria-current'); return; }
+            b.setAttribute('aria-current', 'true');
+            const top = b.offsetTop, bottom = top + b.offsetHeight; // scroll only inside the list
+            if (top < trackListEl.scrollTop) trackListEl.scrollTop = Math.max(0, top - 4);
+            else if (bottom > trackListEl.scrollTop + trackListEl.clientHeight) trackListEl.scrollTop = bottom - trackListEl.clientHeight + 4;
         });
     }
 
-    function showTrack(uri) {
-        const m = uri.match(/^spotify:(track|episode):([A-Za-z0-9]+)$/);
-        if (!m) return;
-        const url = 'https://open.spotify.com/' + m[1] + '/' + m[2];
-        const from = 'From: ' + currentItem.title + (queueMode ? ' • Shuffled' : '');
-        el.link.href = url;
-        el.link.hidden = false;
-        el.sub.textContent = from;
-        oembed(url).then(j => {
-            if (lastUri !== uri || !j) return;
-            if (j.title) el.title.textContent = j.title;
-            el.sub.textContent = (j.author_name ? j.author_name + ' • ' : '') + from;
-            if (j.thumbnail_url) { el.cover.src = j.thumbnail_url; el.cover.hidden = false; }
-        });
+    function pickTrack(id) {
+        if (!currentItem || tracksOf(currentItem).indexOf(id) < 0) return;
+        lastTrackId = id;
+        rebuildQueue();
+        playTrack(id, true);
+        ensurePlaying('spotify:track:' + id);
     }
 
+    // Auto-advance to the next song
     function clearEndTimer() { clearTimeout(endTimer); endTimer = 0; }
     function clearRetryTimer() { clearTimeout(retryTimer); retryTimer = 0; }
 
@@ -348,16 +417,11 @@ function initSpotifyPlayer() {
         const d = (e && e.data) || {};
         const now = Date.now();
 
+        // Ignore stale events from the previous song right after loading a new one
         if (queueMode && d.playingURI && d.playingURI !== lastUri && now - loadedAt < 8000) return;
 
         const pos = d.position || 0;
         const dur = d.duration || prev.dur;
-        el.status.textContent = d.isBuffering ? 'Loading...' : (d.isPaused ? 'Paused' : 'Currently playing');
-        if (d.duration) {
-            el.dur.textContent = fmt(d.duration);
-            el.pos.textContent = fmt(d.position);
-            el.fill.style.width = Math.min(100, (d.position / d.duration) * 100) + '%';
-        }
         if (queueMode && !d.isPaused && !d.isBuffering) playConfirmed = true;
 
         const est = prev.pos + (prev.paused ? 0 : now - prev.t);
@@ -371,14 +435,9 @@ function initSpotifyPlayer() {
         prev = { pos, dur, paused: !!d.isPaused, t: now };
         if (queueMode && !d.isPaused && !d.isBuffering && d.duration) armEndTimer(pos, d.duration);
         else clearEndTimer();
-
-        if (d.playingURI && d.playingURI !== lastUri) {
-            lastUri = d.playingURI;
-            showTrack(d.playingURI);
-        }
     }
 
-    // Player
+    // Spotify embed
     function createController(uri) {
         mode = 'api';
         playerEl.innerHTML = '';
@@ -393,20 +452,20 @@ function initSpotifyPlayer() {
         });
     }
 
+    // If the Spotify iFrame API cannot be loaded: a plain embed, clicking a song still works but there is no autoplay / next song
     function createFallback() {
-        const p = currentItem && parse(currentItem.url);
-        if (!p) return;
+        if (!pendingUri) return;
         mode = 'fallback';
         queueMode = false;
         playerEl.innerHTML = '';
-        const f = document.createElement('iframe');
-        f.src = embedUrl(p.uri);
-        f.title = 'Spotify';
-        f.loading = 'lazy';
-        f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-        playerEl.appendChild(f);
-        el.sub.textContent = 'Fallback mode: track information and shuffle are unavailable.';
+        fallbackFrame = document.createElement('iframe');
+        fallbackFrame.src = embedUrl(pendingUri);
+        fallbackFrame.title = 'Spotify';
+        fallbackFrame.loading = 'lazy';
+        fallbackFrame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+        playerEl.appendChild(fallbackFrame);
         shuffleBtn.disabled = true;
+        if (noteEl) noteEl.textContent = 'Fallback mode: the Spotify player API could not be loaded, so autoplay and next song are unavailable. Press play on the player.';
     }
 
     function loadUri(uri, autoplay) {
@@ -417,8 +476,8 @@ function initSpotifyPlayer() {
             if (wantPlay) controller.play();
         } else if (mode === 'wait' && api) {
             createController(uri);
-        } else if (mode === 'fallback') {
-            createFallback();
+        } else if (mode === 'fallback' && fallbackFrame) {
+            fallbackFrame.src = embedUrl(uri);
         }
     }
 
@@ -429,44 +488,31 @@ function initSpotifyPlayer() {
         playConfirmed = false;
         loadedAt = Date.now();
         lastUri = uri;
-        resetProgress();
-        el.status.textContent = 'Ready to play';
-        el.title.textContent = currentItem.title;
-        el.cover.hidden = true;
-        showTrack(uri);
+        lastTrackId = id;
+        prev = { pos: 0, dur: 0, paused: true, t: Date.now() };
+        markTrack(id);
         loadUri(uri, autoplay);
     }
 
-    function select(i, autoplay, fromToggle) {
+    function select(i, autoplay) {
         const item = SPOTIFY_LIST[i];
-        const p = item && parse(item.url);
-        const again = (i === currentIndex) && !fromToggle;
-
-        listEl.querySelectorAll('.track-btn').forEach((b, k) => {
-            b.setAttribute('aria-pressed', k === i ? 'true' : 'false');
-        });
-        if (!p) {
-            showMessage('The Spotify link for "' + item.title + '" is invalid. Please update the <code>url</code> in <code>SPOTIFY_LIST</code> in config.js.');
-            return;
-        }
+        if (!item || i === currentIndex) return;
 
         currentIndex = i;
         currentItem = item;
-        const collection = (p.kind === 'playlist' || p.kind === 'album');
-        const ids = collection ? tracksOf(item) : [];
-        queueMode = shuffleOn && mode !== 'fallback' && ids.length > 0;
+        listEl.querySelectorAll('.track-btn').forEach((b, k) => {
+            b.setAttribute('aria-pressed', k === i ? 'true' : 'false');
+        });
 
-        if (queueMode) {
-            if (!again) { queue = []; qPos = -1; } else { autoplay = true; }
-            playTrack(nextTrackId(), autoplay);
-        } else {
-            queue = []; qPos = -1; lastUri = '';
-            clearEndTimer();
-            clearRetryTimer();
-            resetProgress();
-            resetMeta(item, p, collection && shuffleOn && !ids.length);
-            loadUri(p.uri, autoplay);
-        }
+        const ids = tracksOf(item);
+        renderTracklist(item, ids);
+        queue = []; qPos = -1; lastTrackId = '';
+        clearEndTimer();
+        clearRetryTimer();
+        if (!ids.length) { queueMode = false; return; }
+
+        queueMode = mode !== 'fallback';
+        playTrack(nextTrackId(), autoplay); 
     }
 
     // Setup
@@ -491,7 +537,7 @@ function initSpotifyPlayer() {
     shuffleBtn.addEventListener('click', () => {
         shuffleOn = !shuffleOn;
         paintToggle();
-        select(currentIndex, !prev.paused, true);       // tetap main jika sebelumnya sedang main
+        rebuildQueue(); // the current song keeps playing; only the upcoming order changes
     });
 
     window.onSpotifyIframeApiReady = IFrameAPI => {
