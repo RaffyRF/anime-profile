@@ -22,7 +22,7 @@ a { color: inherit; }
                 (the top edge is the line right below the header)
    --w        : width of the content block
    ===================================================================== */
-#home     { --layout: left; --offset-x: 7%; --valign: start; --offset-y: 115px; --w: 44rem; }
+#home     { --layout: left; --offset-x: 7%; --valign: start; --offset-y: 85px; --w: 44rem; }
 #about    { --layout: left; --offset-x: 7%; --valign: center; --offset-y: 4rem; --w: 62rem; }
 #gallery  { --layout: right; --offset-x: 3%; --valign: start; --offset-y: 15px; --w: 88rem; }
 #music    { --layout: right; --offset-x: 7%; --valign: start; --offset-y: 20px; --w: 62rem; }
@@ -159,6 +159,50 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
 .social-links a { text-decoration: none; transition: color .25s; }
 .social-links a:hover { color: var(--accent); }
 
+/* Glass card on over */
+#home .block,
+#about .about-text .glass,
+#epilogue .epilogue-box {
+    border: 1px solid transparent;
+    border-radius: 1.25rem;
+    transition: background-color .45s ease, border-color .45s ease,
+                -webkit-backdrop-filter .45s ease, backdrop-filter .45s ease;
+}
+#home .block {
+    width: fit-content;
+    padding: 1.75rem 2.25rem;
+    background-color: rgba(80, 84, 100, 0);
+    -webkit-backdrop-filter: blur(0px); backdrop-filter: blur(0px);
+}
+#home .block:hover,
+#home .block:focus-within {
+    background-color: rgba(80, 84, 100, .42);
+    border-color: rgba(255, 255, 255, .14);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+#about .about-text .glass,
+#epilogue .epilogue-box {
+    background-color: rgba(15, 15, 35, .18);
+    border-color: rgba(255, 255, 255, .05);
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+#about .about-text .glass:hover, #about .about-text .glass:focus-within,
+#epilogue .epilogue-box:hover, #epilogue .epilogue-box:focus-within {
+    background-color: rgba(15, 15, 35, .62);
+    border-color: rgba(255, 255, 255, .14);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+@media (hover: none) {
+    #home .block {
+        background-color: rgba(80, 84, 100, .42); border-color: rgba(255, 255, 255, .14);
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    }
+    #about .about-text .glass, #epilogue .epilogue-box {
+        background-color: rgba(15, 15, 35, .62); border-color: rgba(255, 255, 255, .14);
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    }
+}
+
 /* About */
 .about-grid { display: grid; grid-template-columns: .8fr 1.2fr; gap: 3rem; align-items: start; text-align: left; }
 .chips { display: grid; gap: .75rem; list-style: none; transform: rotate(-2deg); }
@@ -169,7 +213,7 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
 .about-text .heading { text-align: var(--layout, left); }
 .about-text .glass { justify-self: stretch; }
 
-/* Gallery: featured card on the left, the other two stacked on the right */
+/* Gallery */
 .gallery-stage { display: grid; grid-template-columns: minmax(0, 1fr) clamp(11rem, 25%, 22rem); gap: 1.5rem; align-items: center; margin-top: 2rem; text-align: left; }
 .gallery-card { position: relative; padding: .75rem; display: grid; gap: .6rem; align-content: start; will-change: transform; }
 .gallery-card.is-main { grid-column: 1; grid-row: 1 / span 2; }
@@ -183,12 +227,12 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
 .gallery-sound { margin-left: auto; position: relative; z-index: 2; font: inherit; font-size: .8rem; color: #fff; cursor: pointer; background: transparent; border: 2px solid var(--accent); border-radius: 999px; padding: .1rem .7rem; transition: background .25s; }
 .gallery-sound:hover, .gallery-sound[aria-pressed="true"] { background: var(--accent2); border-color: var(--accent2); }
 
-/* Transparent click layer: only the small cards can be clicked to become the featured one */
+/* Transparent click layer */
 .gallery-hit { display: none; position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .gallery-card:not(.is-main) .gallery-hit { display: block; }
 .gallery-card:not(.is-main):hover { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* Music: playlists (left) | track list (middle) | Spotify embed (right) */
+/* Music design */
 .player-grid { display: grid; grid-template-columns: minmax(0, 12.5rem) minmax(0, 24rem) minmax(0, 22rem); justify-content: end; gap: 1.5rem; align-items: start; margin-top: 1.25rem; text-align: left; }
 .playlist-col { display: grid; gap: .75rem; align-content: start; }
 .playlist { list-style: none; display: grid; gap: .6rem; }
@@ -223,7 +267,7 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
 .track-row.is-current .track-num { color: var(--accent); opacity: 1; }
 .track-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; line-height: 1.3; }
 
-/* Spotify embed (full size) */
+/* Spotify embed */
 .player-col { display: grid; gap: .75rem; align-content: start; }
 .player iframe { display: block; width: 100%; height: 352px; border: 0; border-radius: 12px; }
 .player .empty { padding: .5rem; }
@@ -231,7 +275,6 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
 .gif-embed { width: 100%; background: transparent; }
 .gif-embed img { display: block; width: 100%; height: auto; }
 
-/* Desktop with enough height: the whole Music section fits in one screen (the track list takes the remaining height) */
 @media (min-width: 1001px) and (min-height: 720px) {
     #music .wrap { height: calc(100vh - 72px); grid-template-rows: minmax(0, 1fr); }
     #music .block { height: 100%; min-height: 0; grid-template-rows: auto auto auto minmax(0, 1fr); }
@@ -242,7 +285,6 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
     #music .gif-embed img { position: absolute; inset: 0; height: 100%; object-fit: contain; object-position: center top; }   /* fills the free space, never cropped */
     #music .tracklist { max-height: none; }
 }
-/* Narrow screens: stack playlists, embed, then the track list */
 @media (max-width: 1000px) {
     .player-grid { grid-template-columns: 1fr; gap: 1.5rem; margin-top: 1.5rem; }
     .player-col { order: 2; }
@@ -273,6 +315,7 @@ html[data-boot="epilogue"] #epilogue .block { opacity: 0; }
     .wrap { padding-inline: max(var(--offset-x, 7%), 1rem); }
     .site-header { flex-wrap: wrap; justify-content: center; gap: .3rem 1rem; padding: .5rem 1rem; }
     .block { justify-self: stretch; justify-items: start; text-align: left; }
+    #home .block { width: 100%; padding: 1.25rem 1.25rem; }
     #epilogue .block { justify-items: center; text-align: center; }
     #epilogue .epilogue-links { justify-content: center; }
     .about-grid { grid-template-columns: 1fr; gap: 2rem; }

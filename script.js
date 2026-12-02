@@ -193,6 +193,7 @@ function initSpotifyPlayer() {
     let pendingUri = '', currentIndex = -1, currentItem = null, wantPlay = false;
     let shuffleOn = !!SHUFFLE_DEFAULT, queueMode = false, queue = [], qPos = -1, lastTrackId = '', lastUri = '';
     let prev = { pos: 0, dur: 0, paused: true, t: 0 };
+    let lastEvt = null;
     let advancing = false, endTimer = 0, retryTimer = 0, playConfirmed = false, loadedAt = 0, listToken = 0;
     let blockedUntil = 0, titleQueue = [], titleRunning = false, titleTimer = 0, titleObserver = null, saveTimer = 0;
     const TITLE_KEY = 'spotifyTrackTitles';
@@ -398,9 +399,11 @@ function initSpotifyPlayer() {
         retryTimer = setTimeout(() => {
             retryTimer = 0;
             if (!queueMode || lastUri !== uri || playConfirmed || !controller) return;
-            controller.play();
-            if (attempt < 6) ensurePlaying(uri, attempt + 1);
-        }, attempt === 0 ? 1200 : 2500);
+            const st = lastEvt;
+            const idle = !st || (st.paused && !st.buffering && st.pos < 1500);
+            if (idle) controller.play();
+            if (attempt < 3) ensurePlaying(uri, attempt + 1);
+        }, attempt === 0 ? 3000 : 4000);
     }
 
     function advanceQueue() {
@@ -422,6 +425,8 @@ function initSpotifyPlayer() {
 
         const pos = d.position || 0;
         const dur = d.duration || prev.dur;
+        lastEvt = { paused: !!d.isPaused, buffering: !!d.isBuffering, pos };
+        if (queueMode && !d.isPaused && pos > 0) playConfirmed = true;
         if (queueMode && !d.isPaused && !d.isBuffering) playConfirmed = true;
 
         const est = prev.pos + (prev.paused ? 0 : now - prev.t);
@@ -486,6 +491,7 @@ function initSpotifyPlayer() {
         clearEndTimer();
         clearRetryTimer();
         playConfirmed = false;
+        lastEvt = null;
         loadedAt = Date.now();
         lastUri = uri;
         lastTrackId = id;
